@@ -1,4 +1,14 @@
 {
+    "Administração do Condomínio": {
+        "nome": "Despesas Comuns / Bancarias",
+        "email": "admin@fontana2.com",
+        "telemovel": "910000000",
+        "nif": "500000000",
+        "quota": 0.0,
+        "perfil": "Administrador",
+        "password": "admin",
+        "must_change": false
+    },
     "RC Esq": {
         "nome": "Moisés Alejandro da Silva Gimenez",
         "email": "moisesmads@gmail.com",
@@ -11,7 +21,7 @@
     },
     "RC Dir": {
         "nome": "João Gonçalo Pinto Magalhães",
-        "email": "pedro.verissimo@gmail.com",
+        "email": "joao.magalhaes10a@gmail.com",
         "telemovel": "910000002",
         "nif": "218477910",
         "quota": 15.0,
@@ -127,16 +137,6 @@
         "quota": 5.0,
         "perfil": "Morador",
         "password": "fontana2",
-        "must_change": false
-    },
-    "Administração do Condomínio": {
-        "nome": "Despesas Comuns / Bancarias",
-        "email": "admin@fontana2.com",
-        "telemovel": "910000000",
-        "nif": "500000000",
-        "quota": 0.0,
-        "perfil": "Administrador",
-        "password": "admin",
         "must_change": false
     }
 }
