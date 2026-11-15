@@ -10,6 +10,8 @@ import shutil
 import zipfile
 import requests
 import base64
+import threading
+import time
 from datetime import datetime
 import fitz  # PyMuPDF
 from PIL import Image
@@ -24,6 +26,10 @@ from reportlab.lib.units import cm
 # --- Configurações de Sincronização com GitHub ---
 GITHUB_REPO = st.secrets.get("github", {}).get("repo", "SEU_USUARIO/condominio-fontana2")
 GITHUB_BRANCH = "main"
+sync_interval = 300  # 5 minutos
+
+# Variável para controlar a sincronização em segundo plano
+sync_lock = threading.Lock()
 
 def fetch_remote_files():
     """Baixa os arquivos de dados do GitHub e sobrescreve os locais."""
@@ -45,6 +51,19 @@ def fetch_remote_files():
                 print(f"Erro ao buscar {filename}: {response.status_code}")
         except Exception as e:
             print(f"Erro de conexão ao buscar {filename}: {e}")
+
+def background_sync():
+    while True:
+        with sync_lock:
+            try:
+                fetch_remote_files()
+            except Exception as e:
+                print(f"Erro na sincronização em segundo plano: {e}")
+        time.sleep(sync_interval)
+
+# Iniciar a thread de sincronização em segundo plano
+sync_thread = threading.Thread(target=background_sync, daemon=True)
+sync_thread.start()
 
 def push_file_to_github(filename, commit_message):
     """Faz o upload de um arquivo específico para o GitHub."""
@@ -110,24 +129,6 @@ FILE_AUDIT = "auditoria.json"
 DIR_ANEXOS = "faturas_anexas"
 DIR_ACTAS = "actas_anexas"
 DIR_BACKUPS = "backups"
-
-# Contactos predefinidos de fábrica
-CONTACTOS_INICIAIS = {
-    "RC Esq": {"nome": "Moisés Alejandro da Silva", "email": "a.m.s.alves@sapo.pt", "telemovel": "910000001", "nif": "276868340", "quota": 15.0, "perfil": "Ambos", "password": "fontana2", "must_change": False},
-    "RC Dir": {"nome": "Pedro Daniel Lopes Veríssimo", "email": "pedro.verissimo@gmail.com", "telemovel": "910000002", "nif": "218477910", "quota": 15.0, "perfil": "Morador", "password": "fontana2", "must_change": False},
-    "1º Esq": {"nome": "António Santos Alves", "email": "antonio.santosalves@gmail.com", "telemovel": "910000003", "nif": "189728868", "quota": 15.0, "perfil": "Ambos", "password": "fontana2", "must_change": False},
-    "1º Dir": {"nome": "Rosário Ganhão", "email": "zaritaganhao@gmail.com", "telemovel": "910000004", "nif": "123456789", "quota": 15.0, "perfil": "Morador", "password": "fontana2", "must_change": False},
-    "2º Esq": {"nome": "Inês Ferreira / Regina Alves", "email": "irjoferreira@gmail.com", "telemovel": "910000005", "nif": "214183408", "quota": 15.0, "perfil": "Morador", "password": "fontana2", "must_change": False},
-    "2º Dir": {"nome": "António Alves", "email": "toalves78@googlemail.com", "telemovel": "910000006", "nif": "182876110", "quota": 15.0, "perfil": "Morador", "password": "fontana2", "must_change": False},
-    "3º Esq": {"nome": "Lúcia de Jesus", "email": "lucia.catarina.jesus@gmail.com", "telemovel": "910000007", "nif": "147306205", "quota": 15.0, "perfil": "Morador", "password": "fontana2", "must_change": False},
-    "3º Dir": {"nome": "Por Atribuir", "email": "morador3d@fontana2.com", "telemovel": "910000008", "nif": "123456782", "quota": 15.0, "perfil": "Morador", "password": "fontana2", "must_change": False},
-    "Garagem A": {"nome": "Tomás Luís Santos Pinheiro", "email": "samotpinheiro@gmail.com", "telemovel": "910000009", "nif": "115586911", "quota": 5.0, "perfil": "Morador", "password": "fontana2", "must_change": False},
-    "Garagem B": {"nome": "Cristina Marques", "email": "carreiramarques38@gmail.com", "telemovel": "910000010", "nif": "123456780", "quota": 5.0, "perfil": "Morador", "password": "fontana2", "must_change": False},
-    "Garagem C": {"nome": "Tiago Faria", "email": "tiago.faria@gmail.com", "telemovel": "910000011", "nif": "123456779", "quota": 5.0, "perfil": "Morador", "password": "fontana2", "must_change": False},
-    "Garagem D": {"nome": "Albertina Rei / Carlos Rei", "email": "carlos.rei@gmail.com", "telemovel": "910000012", "nif": "123456778", "quota": 5.0, "perfil": "Morador", "password": "fontana2", "must_change": False},
-    "Garagem E": {"nome": "José Correia", "email": "jose.d.correia@gmail.com", "telemovel": "910000013", "nif": "123456777", "quota": 5.0, "perfil": "Morador", "password": "fontana2", "must_change": False},
-    "Administração do Condomínio": {"nome": "Despesas Comunes / Bancarias", "email": "admin@fontana2.com", "telemovel": "910000000", "nif": "500000000", "quota": 0.0, "perfil": "Administrador", "password": "admin", "must_change": False}
-}
 
 # --- SISTEMA DE AUDITORIA E LOGS ---
 def carregar_logs():
@@ -328,22 +329,12 @@ def carregar_contactos():
     if os.path.exists(FILE_CONTACTOS):
         with open(FILE_CONTACTOS, "r", encoding="utf-8") as f:
             dados = json.load(f)
-        alterado = False
-        for fracao, default_info in CONTACTOS_INICIAIS.items():
-            if fracao not in dados:
-                dados[fracao] = default_info
-                alterado = True
-            else:
-                for k, v in default_info.items():
-                    if k not in dados[fracao]:
-                        dados[fracao][k] = v
-                        alterado = True
-        if alterado:
-            salvar_contactos(dados)
         return dados
     else:
-        salvar_contactos(CONTACTOS_INICIAIS)
-        return CONTACTOS_INICIAIS
+        # Se não existir, criar um vazio
+        with open(FILE_CONTACTOS, "w", encoding="utf-8") as f:
+            json.dump({}, f, ensure_ascii=False, indent=4)
+        return {}
 
 def carregar_movimentos():
     expected_cols = [
@@ -408,6 +399,14 @@ def salvar_actas(actas):
 def gerar_hash_movimento(data, descr, valor):
     string_unica = f"{data}_{descr}_{valor}"
     return hashlib.md5(string_unica.encode('utf-8')).hexdigest()
+
+@st.cache_data
+def cached_extrair_texto_pdf(ficheiro_bytes):
+    return extrair_texto_pdf(ficheiro_bytes)
+
+@st.cache_data
+def cached_processar_extrato_bpi(texto):
+    return processar_extrato_bpi(texto)
 
 def extrair_texto_pdf(ficheiro_bytes):
     doc = fitz.open(stream=ficheiro_bytes, filetype="pdf")
@@ -624,13 +623,24 @@ def obter_info_admin():
     }
 
 # --- SESSÃO & AUTENTICAÇÃO ---
-# Sincronizar arquivos ao iniciar
-try:
-    fetch_remote_files()
-except Exception as e:
-    print(f"Não foi possível sincronizar com o GitHub: {e}")
-
+# Carregar os dados locais primeiro
 contactos_db = carregar_contactos()
+df_movimentos = carregar_movimentos()
+df_gastos = carregar_gastos()
+actas_db = carregar_actas()
+
+# Depois, em segundo plano, sincronizar com o GitHub
+with st.spinner("A sincronizar com o GitHub..."):
+    try:
+        fetch_remote_files()
+        # Recarregar os dados após a sincronização
+        contactos_db = carregar_contactos()
+        df_movimentos = carregar_movimentos()
+        df_gastos = carregar_gastos()
+        actas_db = carregar_actas()
+    except Exception as e:
+        st.error(f"Erro ao sincronizar com o GitHub: {e}")
+
 if 'authenticated' not in st.session_state:
     st.session_state['authenticated'] = False
     st.session_state['user_email'] = None
@@ -728,10 +738,6 @@ if modo_vista == "Administrador":
 else:
     menu = st.sidebar.radio("Navegação", ["📊 O Meu Plano", "🧾 Recibos", "📝 Actas"], key="morador_sidebar_radio")
 
-df_movimentos = carregar_movimentos()
-df_gastos = carregar_gastos()
-actas_db = carregar_actas()
-
 # --- VISTA ADMINISTRADOR ---
 if modo_vista == "Administrador":
 
@@ -810,8 +816,9 @@ if modo_vista == "Administrador":
                     status_container.write(f"⚡ A processar ficheiro {idx+1}/{total_files}: **{pdf_file.name}**...")
                     try:
                         pdf_bytes = pdf_file.read()
-                        texto_pdf = extrair_texto_pdf(pdf_bytes)
-                        novos_movs = processar_extrato_bpi(texto_pdf)
+                        # Usar cache para processamento de PDFs
+                        texto_pdf = cached_extrair_texto_pdf(pdf_bytes)
+                        novos_movs = cached_processar_extrato_bpi(texto_pdf)
 
                         if novos_movs:
                             df_novos = pd.DataFrame(novos_movs)
@@ -1116,7 +1123,7 @@ if modo_vista == "Administrador":
             if len(fraccoes_novas) != len(set(fraccoes_novas)):
                 st.error("❌ Erro: Existem fracções duplicadas.")
             else:
-                novo_contactos_db = {"Administração do Condomínio": contactos_db.get("Administração do Condomínio", CONTACTOS_INICIAIS["Administração do Condomínio"])}
+                novo_contactos_db = {"Administração do Condomínio": contactos_db.get("Administração do Condomínio", {})}
                 for _, row in df_editado.iterrows():
                     fracao_key = str(row["Fracção"]).strip()
                     pwd_actual = contactos_db.get(fracao_key, {}).get('password', 'fontana2')
