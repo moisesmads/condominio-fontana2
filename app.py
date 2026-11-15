@@ -10,13 +10,9 @@ import shutil
 import zipfile
 import requests
 import base64
-import threading
-import time
 from datetime import datetime
-import fitz  # PyMuPDF
+import fitz
 from PIL import Image
-
-# NOVAS IMPORTAÇÕES PARA PDF
 from reportlab.lib.pagesizes import A4
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -26,10 +22,6 @@ from reportlab.lib.units import cm
 # --- Configurações de Sincronização com GitHub ---
 GITHUB_REPO = st.secrets.get("github", {}).get("repo", "SEU_USUARIO/condominio-fontana2")
 GITHUB_BRANCH = "main"
-sync_interval = 300  # 5 minutos
-
-# Variável para controlar a sincronização em segundo plano
-sync_lock = threading.Lock()
 
 def fetch_remote_files():
     """Baixa os arquivos de dados do GitHub e sobrescreve os locais."""
@@ -46,31 +38,14 @@ def fetch_remote_files():
                 decoded_content = base64.b64decode(content).decode('utf-8')
                 with open(filename, "w", encoding="utf-8") as f:
                     f.write(decoded_content)
-                print(f"Arquivo {filename} restaurado do GitHub.")
-            else:
-                print(f"Erro ao buscar {filename}: {response.status_code}")
         except Exception as e:
-            print(f"Erro de conexão ao buscar {filename}: {e}")
-
-def background_sync():
-    while True:
-        with sync_lock:
-            try:
-                fetch_remote_files()
-            except Exception as e:
-                print(f"Erro na sincronização em segundo plano: {e}")
-        time.sleep(sync_interval)
-
-# Iniciar a thread de sincronização em segundo plano
-sync_thread = threading.Thread(target=background_sync, daemon=True)
-sync_thread.start()
+            print(f"Erro ao buscar {filename}: {e}")
 
 def push_file_to_github(filename, commit_message):
     """Faz o upload de um arquivo específico para o GitHub."""
     token = st.secrets["github"]["token"]
     headers = {"Authorization": f"token {token}"}
     
-    # Obter o SHA atual do arquivo para atualização
     url_get = f"https://api.github.com/repos/{GITHUB_REPO}/contents/{filename}?ref={GITHUB_BRANCH}"
     try:
         response_get = requests.get(url_get, headers=headers)
@@ -96,19 +71,14 @@ def push_file_to_github(filename, commit_message):
     url_put = f"https://api.github.com/repos/{GITHUB_REPO}/contents/{filename}"
     try:
         response_put = requests.put(url_put, headers=headers, json=data)
-        if response_put.status_code in [200, 201]:
-            print(f"Arquivo {filename} enviado com sucesso para o GitHub.")
-            return True
-        else:
-            print(f"Erro ao enviar {filename}: {response_put.status_code}")
-            return False
+        return response_put.status_code in [200, 201]
     except Exception as e:
-        print(f"Erro de conexão ao enviar {filename}: {e}")
+        print(f"Erro ao enviar {filename}: {e}")
         return False
 
 # --- Inicialização de Estados Globais ---
-if 'jump_to_mes' not in st.session_state:
-    st.session_state['jump_to_mes'] = None
+if 'current_tab' not in st.session_state:
+    st.session_state['current_tab'] = "O Meu Plano"
 
 if 'morador_menu_option' not in st.session_state:
     st.session_state['morador_menu_option'] = "📊 O Meu Plano"
@@ -129,6 +99,7 @@ FILE_AUDIT = "auditoria.json"
 DIR_ANEXOS = "faturas_anexas"
 DIR_ACTAS = "actas_anexas"
 DIR_BACKUPS = "backups"
+DIR_FIRMAS = "firmas"
 
 # --- SISTEMA DE AUDITORIA E LOGS ---
 def carregar_logs():
@@ -158,7 +129,7 @@ def gerar_backup_zip():
         for f in [FILE_MOVIMENTOS, FILE_GASTOS, FILE_ACTAS, FILE_CONTACTOS, FILE_AUDIT]:
             if os.path.exists(f):
                 zipf.write(f, arcname=f)
-        for pasta in [DIR_ANEXOS, DIR_ACTAS]:
+        for pasta in [DIR_ANEXOS, DIR_ACTAS, DIR_FIRMAS]:
             if os.path.exists(pasta):
                 for root, dirs, files in os.walk(pasta):
                     for file in files:
@@ -177,7 +148,7 @@ def backup_automatico():
             for f in [FILE_MOVIMENTOS, FILE_GASTOS, FILE_ACTAS, FILE_CONTACTOS, FILE_AUDIT]:
                 if os.path.exists(f):
                     zipf.write(f, arcname=f)
-            for pasta in [DIR_ANEXOS, DIR_ACTAS]:
+            for pasta in [DIR_ANEXOS, DIR_ACTAS, DIR_FIRMAS]:
                 if os.path.exists(pasta):
                     for root, dirs, files in os.walk(pasta):
                         for file in files:
@@ -301,7 +272,7 @@ def restaurar_backup_zip(uploaded_file):
                     json.dump(atual_actas, f, ensure_ascii=False, indent=4)
                 relatorio.append(f"📝 Actas: {adicionadas_actas} novas actas adicionadas.")
 
-            for folder in [DIR_ANEXOS, DIR_ACTAS]:
+            for folder in [DIR_ANEXOS, DIR_ACTAS, DIR_FIRMAS]:
                 src_folder = os.path.join(extract_dir, folder)
                 if os.path.exists(src_folder):
                     os.makedirs(folder, exist_ok=True)
@@ -400,14 +371,6 @@ def gerar_hash_movimento(data, descr, valor):
     string_unica = f"{data}_{descr}_{valor}"
     return hashlib.md5(string_unica.encode('utf-8')).hexdigest()
 
-@st.cache_data
-def cached_extrair_texto_pdf(ficheiro_bytes):
-    return extrair_texto_pdf(ficheiro_bytes)
-
-@st.cache_data
-def cached_processar_extrato_bpi(texto):
-    return processar_extrato_bpi(texto)
-
 def extrair_texto_pdf(ficheiro_bytes):
     doc = fitz.open(stream=ficheiro_bytes, filetype="pdf")
     texto = ""
@@ -480,7 +443,7 @@ def processar_extrato_bpi(texto):
     return movimentos
 
 # --- FUNÇÃO PARA GERAR RECIBO EM PDF ---
-def gerar_recibo_pdf(dados_recibo, info_admin):
+def gerar_recibo_pdf(dados_recibo, info_admin, firma_path=None):
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=2*cm, bottomMargin=2*cm)
     styles = getSampleStyleSheet()
@@ -590,6 +553,16 @@ def gerar_recibo_pdf(dados_recibo, info_admin):
     story.append(Paragraph(f"<b>{info_admin['nome']}</b>", ParagraphStyle('AdminName', alignment=1, fontSize=11, textColor=colors.HexColor('#2c3e50'))))
     story.append(Paragraph(f"Cargo: {info_admin['cargo']}", ParagraphStyle('AdminCargo', alignment=1, fontSize=9, textColor=colors.HexColor('#7f8c8d'))))
     story.append(Spacer(1, 10))
+    
+    # Incluir a firma se existir
+    if firma_path and os.path.exists(firma_path):
+        try:
+            from reportlab.platypus import Image
+            firma_img = Image(firma_path, width=2*cm, height=1*cm)
+            story.append(firma_img)
+        except Exception as e:
+            print(f"Erro ao incluir firma: {e}")
+    
     story.append(Paragraph("Depósito/Transferência Bancária Confirmada", ParagraphStyle('Validation', alignment=1, fontSize=9, textColor=colors.HexColor('#27ae60'), fontName='Helvetica-Bold')))
 
     story.append(Spacer(1, 40))
@@ -623,24 +596,13 @@ def obter_info_admin():
     }
 
 # --- SESSÃO & AUTENTICAÇÃO ---
-# Carregar os dados locais primeiro
+# Sincronizar arquivos ao iniciar
+try:
+    fetch_remote_files()
+except Exception as e:
+    print(f"Não foi possível sincronizar com o GitHub: {e}")
+
 contactos_db = carregar_contactos()
-df_movimentos = carregar_movimentos()
-df_gastos = carregar_gastos()
-actas_db = carregar_actas()
-
-# Depois, em segundo plano, sincronizar com o GitHub
-with st.spinner("A sincronizar com o GitHub..."):
-    try:
-        fetch_remote_files()
-        # Recarregar os dados após a sincronização
-        contactos_db = carregar_contactos()
-        df_movimentos = carregar_movimentos()
-        df_gastos = carregar_gastos()
-        actas_db = carregar_actas()
-    except Exception as e:
-        st.error(f"Erro ao sincronizar com o GitHub: {e}")
-
 if 'authenticated' not in st.session_state:
     st.session_state['authenticated'] = False
     st.session_state['user_email'] = None
@@ -736,7 +698,29 @@ else:
 if modo_vista == "Administrador":
     menu = st.sidebar.radio("Navegação", ["📊 Visão Geral", "🏦 Movimentos", "🧾 Gastos", "📝 Actas", "📇 Condóminos", "🛡️ Auditoria"], key="admin_menu_radio")
 else:
-    menu = st.sidebar.radio("Navegação", ["📊 O Meu Plano", "🧾 Recibos", "📝 Actas"], key="morador_sidebar_radio")
+    # No modo Morador, vamos usar a barra superior para navegação
+    st.markdown("---")
+    col1, col2, col3 = st.columns([1,1,1])
+    with col1:
+        if st.button("📊 O Meu Plano", key="btn_tab1"):
+            st.session_state['current_tab'] = "O Meu Plano"
+            st.rerun()
+    with col2:
+        if st.button("🧾 Recibos", key="btn_tab2"):
+            st.session_state['current_tab'] = "Recibos"
+            st.rerun()
+    with col3:
+        if st.button("📝 Actas", key="btn_tab3"):
+            st.session_state['current_tab'] = "Actas"
+            st.rerun()
+    st.markdown("---")
+    
+    # Atualizar a barra lateral com base na barra superior
+    menu = st.session_state['current_tab']
+
+df_movimentos = carregar_movimentos()
+df_gastos = carregar_gastos()
+actas_db = carregar_actas()
 
 # --- VISTA ADMINISTRADOR ---
 if modo_vista == "Administrador":
@@ -816,9 +800,8 @@ if modo_vista == "Administrador":
                     status_container.write(f"⚡ A processar ficheiro {idx+1}/{total_files}: **{pdf_file.name}**...")
                     try:
                         pdf_bytes = pdf_file.read()
-                        # Usar cache para processamento de PDFs
-                        texto_pdf = cached_extrair_texto_pdf(pdf_bytes)
-                        novos_movs = cached_processar_extrato_bpi(texto_pdf)
+                        texto_pdf = extrair_texto_pdf(pdf_bytes)
+                        novos_movs = processar_extrato_bpi(texto_pdf)
 
                         if novos_movs:
                             df_novos = pd.DataFrame(novos_movs)
@@ -1224,20 +1207,7 @@ else:
     fracao_user = st.session_state['user_fracao']
     st.title(f"🏠 Portal do Condómino - Fracção {fracao_user}")
 
-    morador_tab_opcoes = ["📊 O Meu Plano", "🧾 Recibos", "📝 Actas"]
-    
-    if st.session_state.get('jump_to_mes'):
-        st.session_state['morador_menu_option'] = "🧾 Recibos"
-
-    menu_morador = st.radio(
-        "Navegação Morador",
-        morador_tab_opcoes,
-        key="morador_menu_option",
-        horizontal=True,
-        label_visibility="collapsed"
-    )
-
-    if menu_morador == "📊 O Meu Plano":
+    if menu == "📊 O Meu Plano":
         st.subheader("Estado de Pagamento das Quotas Mensais (Últimos 24 Meses)")
         st.info("💡 **Dica:** Clique no botão de qualquer mês pago para abrir e emitir o recibo correspondente.")
 
@@ -1287,7 +1257,7 @@ else:
             else:
                 col_target.button(f"❌ {m_str}\n\nPendente", key=f"btnPend_{m_str}", disabled=True)
 
-    elif menu_morador == "🧾 Recibos":
+    elif menu == "🧾 Recibos":
         st.subheader("🧾 Emitir e Transferir Recibo de Quotas")
         movs_recibos = df_movimentos[
             (df_movimentos['Fracção Associada'] == fracao_user) &
@@ -1345,7 +1315,16 @@ else:
                 'conta_bancaria': '9-3085758-000-001'
             }
 
-            pdf_bytes = gerar_recibo_pdf(dados_recibo, {'nome': admin_validador, 'cargo': cargo_admin})
+            # Buscar a firma do administrador
+            admin_email = st.session_state.get('user_email', '')
+            firma_path = None
+            if admin_email:
+                firma_filename = f"{admin_email}_firma.png"
+                firma_path = os.path.join(DIR_FIRMAS, firma_filename)
+                if not os.path.exists(firma_path):
+                    firma_path = None
+
+            pdf_bytes = gerar_recibo_pdf(dados_recibo, {'nome': admin_validador, 'cargo': cargo_admin}, firma_path)
 
             with st.expander("👁️ Pré-visualização do Recibo"):
                 st.code(f"""
@@ -1409,7 +1388,7 @@ else:
         else:
             st.info("Não existem pagamentos registados para esta fracção até o momento.")
 
-    elif menu_morador == "📝 Actas":
+    elif menu == "📝 Actas":
         st.subheader("📝 Consulta de Actas das Assembleias")
         if actas_db:
             for acta in actas_db:
