@@ -16,8 +16,8 @@
         "nif": "276868340",
         "quota": 15.0,
         "perfil": "Ambos",
-        "password": "pbkdf2$a8dbd80943a7f22dd7fada0a64c28094$c32bd0497816d2e825fe1f197947d73a4db452d8fcfd3f627239a197d44dcf3d",
-        "must_change": true
+        "password": "pbkdf2$c073d3e006b83ec9f8d26db9b571210f$552325f77f7b8b7b9e0917a4e6fc8436d71a8f93bfccfe543023a71c2e00fd5b",
+        "must_change": false
     },
     "RC Dir": {
         "nome": "João Gonçalo Pinto Magalhães",
