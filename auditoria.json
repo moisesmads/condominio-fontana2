@@ -280,5 +280,11 @@
         "utilizador": "moisesmads@gmail.com",
         "acao": "Conciliação Bancária",
         "detalhes": "Conciliado movimento de -7.99 € para Administração do Condomínio (Fatura: None)."
+    },
+    {
+        "timestamp": "2026-12-29 20:37:45",
+        "utilizador": "moisesmads@gmail.com",
+        "acao": "Conciliação Bancária",
+        "detalhes": "Conciliado movimento de -7.99 € para Administração do Condomínio (Fatura: None)."
     }
 ]
