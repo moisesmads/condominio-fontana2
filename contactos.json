@@ -22,7 +22,7 @@
     "RC Dir": {
         "nome": "João Gonçalo Pinto Magalhães",
         "email": "joao.magalhaes10a@gmail.com",
-        "telemovel": "910000002",
+        "telemovel": "913388236",
         "nif": "218477910",
         "quota": 15.0,
         "perfil": "Morador",
@@ -32,7 +32,7 @@
     "1º Esq": {
         "nome": "António Santos Alves",
         "email": "antonio.santosalves@gmail.com",
-        "telemovel": "910000003",
+        "telemovel": "936266126",
         "nif": "189728868",
         "quota": 15.0,
         "perfil": "Ambos",
@@ -42,7 +42,7 @@
     "1º Dir": {
         "nome": "Rosário Ganhão",
         "email": "zaritaganhao@gmail.com",
-        "telemovel": "910000004",
+        "telemovel": "966230745",
         "nif": "",
         "quota": 15.0,
         "perfil": "Morador",
@@ -52,7 +52,7 @@
     "2º Esq": {
         "nome": "Inês Ferreira / Regina Alves",
         "email": "irjoferreira@gmail.com",
-        "telemovel": "910000005",
+        "telemovel": "918583205",
         "nif": "214183408",
         "quota": 15.0,
         "perfil": "Morador",
@@ -62,24 +62,24 @@
     "2º Dir": {
         "nome": "António Alves",
         "email": "toalves78@googlemail.com",
-        "telemovel": "910000006",
+        "telemovel": "931858135",
         "nif": "182876110",
         "quota": 15.0,
         "perfil": "Morador",
         "password": "fontana2",
         "must_change": false
     },
-    "3º Esq": {
+    "3º Dir": {
         "nome": "Lúcia de Jesus",
         "email": "lucia.catarina.jesus@gmail.com",
-        "telemovel": "910000007",
+        "telemovel": "968984800",
         "nif": "147306205",
         "quota": 15.0,
         "perfil": "Morador",
         "password": "fontana2",
         "must_change": false
     },
-    "3º Dir": {
+    "3º Esq": {
         "nome": "Por Atribuir",
         "email": "morador3d@fontana2.com",
         "telemovel": "910000008",
@@ -89,17 +89,17 @@
         "password": "fontana2",
         "must_change": false
     },
-    "Garagem A": {
+    "Garagem C": {
         "nome": "Tomás Luís Santos Pinheiro",
         "email": "samotpinheiro@gmail.com",
-        "telemovel": "910000009",
+        "telemovel": "965228347",
         "nif": "115586911",
         "quota": 5.0,
         "perfil": "Morador",
         "password": "fontana2",
         "must_change": false
     },
-    "Garagem B": {
+    "Garagem A": {
         "nome": "Cristina Marques",
         "email": "carreiramarques38@gmail.com",
         "telemovel": "910000010",
@@ -109,10 +109,10 @@
         "password": "fontana2",
         "must_change": false
     },
-    "Garagem C": {
+    "Garagem B": {
         "nome": "Tiago Faria",
         "email": "tiago.faria@gmail.com",
-        "telemovel": "910000011",
+        "telemovel": "932314880",
         "nif": "",
         "quota": 5.0,
         "perfil": "Morador",
@@ -132,7 +132,7 @@
     "Garagem E": {
         "nome": "José Correia",
         "email": "jose.d.correia@gmail.com",
-        "telemovel": "910000013",
+        "telemovel": "963073329",
         "nif": "115586911",
         "quota": 5.0,
         "perfil": "Morador",
