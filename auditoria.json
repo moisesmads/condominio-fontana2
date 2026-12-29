@@ -268,5 +268,11 @@
         "utilizador": "moisesmads@gmail.com",
         "acao": "Alteração Obrigatória de Password",
         "detalhes": "Utilizador RC Esq alterou a palavra-passe."
+    },
+    {
+        "timestamp": "2026-12-29 20:34:27",
+        "utilizador": "moisesmads@gmail.com",
+        "acao": "Edição de Condóminos",
+        "detalhes": "Actualização da tabela de condóminos."
     }
 ]
