@@ -262,5 +262,11 @@
         "utilizador": "moisesmads@gmail.com",
         "acao": "Login Condómino",
         "detalhes": "Acesso de RC Esq (moisesmads@gmail.com)."
+    },
+    {
+        "timestamp": "2026-12-29 19:20:10",
+        "utilizador": "moisesmads@gmail.com",
+        "acao": "Alteração Obrigatória de Password",
+        "detalhes": "Utilizador RC Esq alterou a palavra-passe."
     }
 ]
